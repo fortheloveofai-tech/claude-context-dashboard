@@ -1,0 +1,47 @@
+{
+  "skill_name": "claude-context-dashboard",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Show me a dashboard of my Claude Code session usage. I want to see how much context I'm using, which tools I'm calling, and whether I need to compact. Use the session file at /sessions/serene-nifty-rubin/mnt/.claude/projects/-sessions-serene-nifty-rubin/673b7603-ba81-4802-93f2-f3effba75dfd.jsonl and save the output to /sessions/serene-nifty-rubin/mnt/rapidsL/",
+      "expected_output": "A self-contained HTML dashboard file with KPI cards, charts (context fill over time, tool usage, token composition, cache efficiency), health breakdown zones, AI insights, and a turn-by-turn log table",
+      "assertions": [
+        {"id": "html_created",      "description": "An HTML file is created in the output directory"},
+        {"id": "has_kpi_cards",     "description": "Dashboard contains KPI cards showing turns, peak context %, cache hit rate"},
+        {"id": "has_charts",        "description": "Dashboard contains Chart.js charts (context fill, tool usage, token composition)"},
+        {"id": "has_insights",      "description": "Dashboard contains at least 3 AI-generated insights with actionable text"},
+        {"id": "has_turn_table",    "description": "Dashboard contains a turn-by-turn log table"},
+        {"id": "has_health_zones",  "description": "Dashboard shows green/yellow/red health zone breakdown"},
+        {"id": "data_is_real",      "description": "The data shown is extracted from the actual JSONL file (e.g. shows ~370+ turns)"},
+        {"id": "file_opens_clean",  "description": "The HTML file is valid and self-contained (no broken script tags, no missing data)"}
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I've been working on my RapiDSL patent filing project in Claude Code for the past few days and I'm curious about my context window health. Can you analyse my session and tell me if I need to compact? Show me the stats. Session file: /sessions/serene-nifty-rubin/mnt/.claude/projects/-sessions-serene-nifty-rubin/673b7603-ba81-4802-93f2-f3effba75dfd.jsonl",
+      "expected_output": "Either a dashboard HTML or an inline analysis that addresses context health specifically — peak %, whether compact is recommended, cache efficiency numbers",
+      "assertions": [
+        {"id": "addresses_context_health",  "description": "Response directly addresses context health / compaction recommendation"},
+        {"id": "includes_peak_pct",         "description": "Peak context percentage is mentioned (should be ~83.5%)"},
+        {"id": "includes_cache_rate",       "description": "Cache hit rate is mentioned (should be ~92-93%)"},
+        {"id": "gives_recommendation",      "description": "Response gives a clear recommendation (compact / no action needed / watch out)"},
+        {"id": "output_is_useful",          "description": "Output is actionable — not just raw numbers but interpretation"}
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Build me a context health dashboard for Claude Code and save it somewhere I can open it. I want charts, a breakdown of my tool usage, and tips on how to improve. Session JSONL is here: /sessions/serene-nifty-rubin/mnt/.claude/projects/-sessions-serene-nifty-rubin/673b7603-ba81-4802-93f2-f3effba75dfd.jsonl",
+      "expected_output": "HTML dashboard with charts, tool usage breakdown, and improvement tips/insights. File saved to workspace folder.",
+      "assertions": [
+        {"id": "html_file_saved",       "description": "HTML file is saved to the workspace (mnt/rapidsL or similar accessible path)"},
+        {"id": "has_tool_breakdown",    "description": "Dashboard includes tool usage breakdown (Bash, TodoWrite, etc.)"},
+        {"id": "has_improvement_tips",  "description": "Dashboard includes tips or insights about improving usage"},
+        {"id": "charts_present",        "description": "Dashboard contains at least 2 charts"},
+        {"id": "file_accessible",       "description": "A computer:// link or path is provided so user can open the file"}
+      ],
+      "files": []
+    }
+  ]
+}
