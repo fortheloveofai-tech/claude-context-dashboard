@@ -1,7 +1,7 @@
 ---
 name: claude-context-dashboard
 description: >
-  Generates a rich, interactive HTML dashboard showing Claude Code session health — token usage, context window fill %, cache efficiency, tool call breakdown, and AI-powered insights. Use this skill whenever the user asks about their Claude Code usage, context window health, token consumption, cache reads, session analytics, how much context they've used, which tools they're calling most, or wants to understand their AI coding session patterns. Also trigger for questions like "how am I using Claude?", "am I running out of context?", "show me my session stats", "why is my context filling up", or any request to visualize or report on Claude Code activity. Works with any ~/.claude/projects session JSONL file.
+  Generates a unified, interactive HTML dashboard from Claude Code session JSONL data. Shows context window fill %, cache efficiency, tool usage, token composition — all with 2-level click-to-drill charts — plus dynamically computed insights with red/yellow/green status thresholds that update based on real session metrics. Use whenever the user asks about Claude Code usage, context window health, cache reads, session analytics, which tools they're calling most, or wants to understand their AI coding session patterns. Trigger for: "how am I using Claude?", "am I running out of context?", "show me my session stats", "why is my context filling up", or any request to visualize Claude Code activity.
 ---
 
 # Claude Code Context Health Dashboard

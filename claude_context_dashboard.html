@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code — Context Health Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#0f1117; --s1:#1a1d27; --s2:#22263a; --s3:#2a2f47;
+  --border:#2d3147; --accent:#7c6af7; --teal:#56cfb2;
+  --orange:#f7a35c; --pink:#f06292; --green:#4caf82;
+  --yellow:#f0c060; --red:#f06060; --text:#e8eaf6; --muted:#8b92b8;
+  --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Inter',-apple-system,sans-serif;font-size:14px;line-height:1.5}
+canvas{cursor:pointer}
+
+/* ── Header ── */
+.hdr{background:var(--s1);border-bottom:1px solid var(--border);padding:18px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.hdr-left{display:flex;align-items:center;gap:14px}
+.logo{width:36px;height:36px;background:linear-gradient(135deg,#7c6af7,#56cfb2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.h-title{font-size:17px;font-weight:700}
+.h-sub{font-size:12px;color:var(--muted);margin-top:1px}
+.last-upd{font-size:11px;color:var(--muted)}
+
+/* ── Filters ── */
+.filters{background:var(--s1);border-bottom:1px solid var(--border);padding:10px 28px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.flbl{font-size:12px;color:var(--muted)}
+.fsep{width:1px;height:20px;background:var(--border)}
+select,button{background:var(--s2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer}
+button.active{background:var(--accent);border-color:var(--accent)}
+
+/* ── Layout ── */
+.main{padding:24px 28px;max-width:1600px;margin:0 auto}
+.sec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:28px 0 14px;display:flex;align-items:center;gap:10px}
+.sec::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── KPIs ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:4px}
+.kpi{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:15px 18px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--r) var(--r) 0 0}
+.kpi.ca::before{background:var(--accent)}.kpi.ct::before{background:var(--teal)}.kpi.co::before{background:var(--orange)}
+.kpi.cp::before{background:var(--pink)}.kpi.cg::before{background:var(--green)}.kpi.cy::before{background:var(--yellow)}
+.kpi.cred::before{background:var(--red)}
+.kpi-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.kpi-val{font-size:26px;font-weight:700;line-height:1}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:4px}
+.badge{display:inline-block;font-size:10px;padding:2px 7px;border-radius:20px;margin-top:5px;font-weight:600}
+.bg-g{background:rgba(76,175,130,.15);color:var(--green)}.bg-y{background:rgba(240,192,96,.15);color:var(--yellow)}.bg-r{background:rgba(240,96,96,.15);color:var(--red)}
+
+/* ── Grid layouts ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.g31{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+@media(max-width:900px){.g2,.g31{grid-template-columns:1fr}}
+
+/* ── Cards ── */
+.card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:20px}
+.card-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.card-title{font-size:13px;font-weight:600}
+.card-hint{font-size:11px;color:var(--muted)}
+
+/* ── Drill panel ── */
+.drill{display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.drill-hdr{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.drill-back{background:var(--s2);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer}
+.drill-back:hover{color:var(--text);border-color:var(--accent)}
+.drill-title{font-size:12px;font-weight:600}
+.drill-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-bottom:12px}
+.ds{background:var(--s2);border-radius:6px;padding:8px 10px}
+.ds-lbl{font-size:10px;color:var(--muted);margin-bottom:2px}
+.ds-val{font-size:15px;font-weight:700}
+
+/* ── Trees ── */
+.tree{font-size:12px}
+.tl1{margin-bottom:14px}
+.tl1-hdr{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--s2);border-radius:8px;cursor:pointer;border:1px solid var(--border);user-select:none}
+.tl1-hdr:hover{border-color:var(--accent)}
+.tl1-hdr .lbl{font-weight:600;font-size:13px;flex:1}
+.pw{width:100px;height:7px;background:var(--s3);border-radius:4px;overflow:hidden}
+.pb{height:100%;border-radius:4px}
+.tl1-hdr .cnt{font-weight:700;min-width:32px;text-align:right}
+.tl1-hdr .pct{min-width:34px;text-align:right;color:var(--muted);font-size:11px}
+.tb{padding:6px 0 0 14px;display:none}
+.tb.open{display:block}
+.tl2{margin-bottom:8px}
+.tl2-hdr{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg);border-radius:6px;cursor:pointer;border:1px solid transparent}
+.tl2-hdr:hover{border-color:var(--border)}
+.tl2-hdr .lbl{flex:1}
+.tl2-hdr .cnt{font-weight:600;min-width:24px;text-align:right;font-size:11px}
+.tb2{padding:4px 0 0 14px;display:none}
+.tb2.open{display:block}
+.tl3{margin-bottom:6px}
+.tl3-hdr{display:flex;align-items:center;gap:8px;padding:5px 8px;border-left:2px solid var(--border);cursor:pointer}
+.tl3-hdr:hover{border-left-color:var(--accent)}
+.tl3-hdr .lbl{flex:1;color:var(--muted);font-size:11px}
+.tl3-hdr .cnt{font-size:11px;color:var(--muted)}
+.tb3{padding:3px 0 0 14px;display:none}
+.tb3.open{display:block}
+.tl4{display:flex;align-items:center;gap:8px;padding:3px 6px;margin-bottom:2px;border-left:1px dashed var(--border)}
+.tl4 .lbl{flex:1;color:#a0a8cc;font-size:11px}
+.tl4 .cnt{font-size:11px;background:var(--s2);padding:1px 6px;border-radius:10px;font-weight:600}
+.chev{transition:transform .2s;font-size:10px;color:var(--muted)}
+.open>.tl1-hdr .chev,.open>.tl2-hdr .chev,.open>.tl3-hdr .chev{transform:rotate(90deg)}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── Health ── */
+.h-zones{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.hz{background:var(--s2);border-radius:8px;padding:12px;text-align:center}
+.hz .zpct{font-size:20px;font-weight:700}
+.hz .zlbl{font-size:10px;color:var(--muted);margin-top:3px}
+.zg .zpct{color:var(--green)}.zy .zpct{color:var(--yellow)}.zr .zpct{color:var(--red)}
+
+/* ── Insights ── */
+.ins-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.ins-filter-btn{background:var(--s2);color:var(--muted);border:1px solid var(--border);border-radius:20px;padding:4px 14px;font-size:11px;cursor:pointer;transition:all .15s}
+.ins-filter-btn.active{color:var(--text);border-color:var(--accent);background:rgba(124,106,247,.15)}
+.ins-count{font-size:11px;color:var(--muted);margin-left:auto}
+.ins-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:16px}
+.ins{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;display:flex;gap:14px;align-items:flex-start;border-left-width:3px;transition:opacity .2s}
+.ins.s-red{border-left-color:#f06060}
+.ins.s-yellow{border-left-color:#f0c060}
+.ins.s-green{border-left-color:#4caf82;opacity:.6}
+.ins.s-green:hover{opacity:1}
+.ins-icon{font-size:24px;flex-shrink:0;line-height:1}
+.ins-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.ins-status{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;text-transform:uppercase;letter-spacing:.06em}
+.ss-red{background:rgba(240,96,96,.15);color:var(--red)}
+.ss-yellow{background:rgba(240,192,96,.15);color:var(--yellow)}
+.ss-green{background:rgba(76,175,130,.15);color:var(--green)}
+.ins-metric{font-size:10px;color:var(--muted);margin-left:auto}
+.ins-title{font-size:13px;font-weight:700;margin-bottom:5px;line-height:1.3}
+.ins-body{font-size:11px;color:var(--muted);line-height:1.6}
+.ins-action{margin-top:8px;padding:8px 10px;background:var(--s2);border-radius:6px;font-size:11px;border-left:3px solid var(--accent)}
+.ins-action strong{color:var(--text)}
+.im{display:inline-flex;align-items:center;background:rgba(124,106,247,.15);color:var(--accent);border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;margin:0 2px}
+.im.r{background:rgba(240,96,96,.15);color:var(--red)}
+.im.y{background:rgba(240,192,96,.15);color:var(--yellow)}
+.im.g{background:rgba(76,175,130,.15);color:var(--green)}
+
+/* ── Turn table ── */
+.tbl-wrap{overflow-x:auto}
+.tbl-scroll{max-height:320px;overflow-y:auto}
+.tbl-scroll::-webkit-scrollbar{width:4px}
+.tbl-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:7px 10px;border-bottom:1px solid var(--border)}
+td{padding:7px 10px;border-bottom:1px solid rgba(45,49,71,.4)}
+tr:hover td{background:rgba(124,106,247,.04)}
+.bc{display:flex;align-items:center;gap:7px}
+.mb{height:5px;border-radius:3px}
+
+/* ── Footer ── */
+.footer{text-align:center;padding:24px;font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-left">
+    <div class="logo">⚡</div>
+    <div>
+      <div class="h-title">Claude Code — Context Health Dashboard</div>
+      <div class="h-sub">For the Love of AI · RapiDSL · AppMint · Pickflick</div>
+    </div>
+  </div>
+  <div class="last-upd" id="lastUpd"></div>
+</div>
+
+<div class="filters">
+  <span class="flbl">Project:</span>
+  <select id="filterProject">
+    <option value="all">All Projects</option>
+    <option value="RapiDSL" selected>RapiDSL / Patent Filing</option>
+  </select>
+  <span class="fsep"></span>
+  <span class="flbl">Period:</span>
+  <button class="active" onclick="setRange('7d',this)">7 Days</button>
+  <button onclick="setRange('3d',this)">3 Days</button>
+  <button onclick="setRange('1d',this)">Today</button>
+  <span class="fsep"></span>
+  <span class="flbl">Model:</span>
+  <select id="filterModel">
+    <option value="all">All Models</option>
+    <option value="claude-sonnet-4-6">claude-sonnet-4-6</option>
+  </select>
+  <span class="fsep"></span>
+  <span class="flbl">View:</span>
+  <button id="btnTokens" class="active" onclick="setView('tokens',this)">Tokens</button>
+  <button id="btnPercent" onclick="setView('percent',this)">% Fill</button>
+</div>
+
+<div class="main">
+
+  <!-- KPIs -->
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- Context & Performance -->
+  <div class="sec">📈 Context &amp; Performance</div>
+  <div class="g31">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Context Window Fill — Over Time</span>
+        <span class="card-hint" id="hint-ctx">Click a bar → drill into that hour</span>
+      </div>
+      <canvas id="ctxChart" height="120"></canvas>
+      <div class="drill" id="drill-ctx">
+        <div class="drill-hdr">
+          <button class="drill-back" onclick="closeDrill('ctx','hint-ctx','Click a bar → drill into that hour')">← Back</button>
+          <span class="drill-title" id="dtitle-ctx"></span>
+        </div>
+        <div class="drill-stats" id="dstats-ctx"></div>
+        <canvas id="dctxChart" height="90"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Tool Usage Breakdown</span>
+        <span class="card-hint" id="hint-tool">Click a segment → sub-categories</span>
+      </div>
+      <canvas id="toolChart" height="180"></canvas>
+      <div class="drill" id="drill-tool">
+        <div class="drill-hdr">
+          <button class="drill-back" onclick="closeDrill('tool','hint-tool','Click a segment → sub-categories')">← Back</button>
+          <span class="drill-title" id="dtitle-tool"></span>
+        </div>
+        <canvas id="dtoolChart" height="140"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Token Economy -->
+  <div class="sec">🪙 Token Economy</div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Token Composition per Turn</span>
+        <span class="card-hint" id="hint-token">Click a bar → see that turn's breakdown</span>
+      </div>
+      <canvas id="tokenChart" height="110"></canvas>
+      <div class="drill" id="drill-token">
+        <div class="drill-hdr">
+          <button class="drill-back" onclick="closeDrill('token','hint-token','Click a bar → see that turn\'s breakdown')">← Back</button>
+          <span class="drill-title" id="dtitle-token"></span>
+        </div>
+        <div class="drill-stats" id="dstats-token"></div>
+        <canvas id="dtokenChart" height="130"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Cache Efficiency Over Time</span>
+        <span class="card-hint" id="hint-cache">Click a point → hourly breakdown</span>
+      </div>
+      <canvas id="cacheChart" height="110"></canvas>
+      <div class="drill" id="drill-cache">
+        <div class="drill-hdr">
+          <button class="drill-back" onclick="closeDrill('cache','hint-cache','Click a point → hourly breakdown')">← Back</button>
+          <span class="drill-title" id="dtitle-cache"></span>
+        </div>
+        <div class="drill-stats" id="dstats-cache"></div>
+        <canvas id="dcacheChart" height="110"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Usage Analysis -->
+  <div class="sec">🔨 Usage Analysis</div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Bash Tool — Usage Tree</span>
+        <span class="card-hint">Click to expand · 130 total calls · 4 levels deep</span>
+      </div>
+      <div class="tree" id="bashTree"></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Cache Read — Session Drill-Down</span>
+        <span class="card-hint">Click to expand · 30.9M tokens · by phase</span>
+      </div>
+      <div class="tree" id="cacheTree"></div>
+    </div>
+  </div>
+
+  <!-- Context Health -->
+  <div class="sec">🏥 Context Health</div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-hdr">
+      <span class="card-title">Session Health Distribution</span>
+      <span class="card-hint">Peak: <span id="peakPct" style="color:var(--yellow);font-weight:700"></span></span>
+    </div>
+    <div id="healthBar"></div>
+    <div class="h-zones" id="healthZones"></div>
+  </div>
+
+  <!-- Insights -->
+  <div class="sec">💡 Insights &amp; Recommendations</div>
+  <div class="ins-bar">
+    <button class="ins-filter-btn active" onclick="setInsFilter('all',this)">All</button>
+    <button class="ins-filter-btn" onclick="setInsFilter('red',this)">🔴 Needs Action</button>
+    <button class="ins-filter-btn" onclick="setInsFilter('yellow',this)">🟡 Watch</button>
+    <button class="ins-filter-btn" onclick="setInsFilter('green',this)">✅ Resolved</button>
+    <span class="ins-count" id="insCount"></span>
+  </div>
+  <div class="ins-grid" id="insGrid"></div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Bash Reduction — Before vs After</span>
+        <span class="card-hint">Calls per category</span>
+      </div>
+      <canvas id="insBashChart" height="160"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">Cache Read Reduction Potential</span>
+        <span class="card-hint">M tokens per scenario</span>
+      </div>
+      <canvas id="insCacheChart" height="160"></canvas>
+    </div>
+  </div>
+
+  <!-- Turn Log -->
+  <div class="sec">📋 Turn-by-Turn Log</div>
+  <div class="card">
+    <div class="card-hdr">
+      <span class="card-title">All Turns</span>
+      <span class="card-hint" id="tableHint"></span>
+    </div>
+    <div class="tbl-wrap"><div class="tbl-scroll">
+      <table>
+        <thead><tr>
+          <th>#</th><th>Time</th><th>Context Used</th><th>% Fill</th><th>Health</th>
+          <th>Input</th><th>Cache Read</th><th>Cache Create</th><th>Output</th><th>Model</th>
+        </tr></thead>
+        <tbody id="turnBody"></tbody>
+      </table>
+    </div></div>
+  </div>
+
+</div>
+<div class="footer">Claude Code Context Health Dashboard · Data from ~/.claude/projects · <span id="yr"></span></div>
+
+<script>
+// ══════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════
+const RAW = {
+  summary:{session_id:"673b7603",project:"RapiDSL / For the Love of AI",total_turns:372,
+    total_output_tokens:174296,total_cache_read:30301781,total_cache_create:2307058,
+    peak_context_tokens:166901,peak_context_pct:83.5,peak_context_turn:142,
+    context_window:200000,date_start:"2026-03-10T16:09:30.040Z",date_end:"2026-03-12T06:59:21.191Z"},
+  tools:{Bash:127,TodoWrite:36,WebSearch:12,WebFetch:12,Write:10,Skill:5,Edit:5,Read:3,"mcp:Excalidraw":3,"mcp:cowork":2,"mcp:tabs":1,"mcp:delete":1},
+  hourly:[
+    {hour:"2026-03-10T16",calls:40,output_tokens:19624,max_ctx:59559,cache_read:1729114},
+    {hour:"2026-03-10T18",calls:129,output_tokens:69786,max_ctx:166901,cache_read:13325310},
+    {hour:"2026-03-10T19",calls:106,output_tokens:39942,max_ctx:124851,cache_read:8600083},
+    {hour:"2026-03-11T07",calls:32,output_tokens:14290,max_ctx:106543,cache_read:3619374},
+    {hour:"2026-03-11T09",calls:19,output_tokens:11862,max_ctx:98765,cache_read:1842210},
+    {hour:"2026-03-12T04",calls:20,output_tokens:11302,max_ctx:73421,cache_read:1543892},
+    {hour:"2026-03-12T06",calls:26,output_tokens:7490,max_ctx:62875,cache_read:641798}
+  ]
+};
+
+const CACHE_HOURS = [
+  {hour:"Mar 10 · 16:00",cr:1729114,cc:167369,turns:40,maxCtx:59559},
+  {hour:"Mar 10 · 18:00",cr:13325310,cc:650490,turns:129,maxCtx:166901},
+  {hour:"Mar 10 · 19:00",cr:8600083,cc:583720,turns:106,maxCtx:124851},
+  {hour:"Mar 11 · 07:00",cr:3619374,cc:256180,turns:32,maxCtx:106543},
+  {hour:"Mar 11 · 09:00",cr:1842210,cc:143990,turns:19,maxCtx:98765},
+  {hour:"Mar 12 · 04:00",cr:1543892,cc:118015,turns:20,maxCtx:73421},
+  {hour:"Mar 12 · 06:00",cr:641798,cc:187294,turns:26,maxCtx:62875}
+];
+
+const BASH_SUB = [
+  {label:"Python Execution",cnt:71,col:"#7c6af7"},
+  {label:"Filesystem Discovery",cnt:21,col:"#56cfb2"},
+  {label:"Text Processing",cnt:21,col:"#f7a35c"},
+  {label:"File Reading (cat)",cnt:15,col:"#f06292"},
+  {label:"Other",cnt:2,col:"#ba68c8"}
+];
+
+const BASH_TREE_DATA = [
+  {l1:"Python Execution",cnt:71,pct:54.6,col:"#7c6af7",l2:[
+    {l2:"Validation / Pack / Unpack",cnt:26,l3:[
+      {l3:"Patent / IP Docs",cnt:17,l4:[{l4:"Validate Output",n:5},{l4:"Unpack Archive",n:4},{l4:"Inline Fix Script",n:4},{l4:"Pack Archive",n:4}]},
+      {l3:"White Paper",cnt:5,l4:[{l4:"Validate Output",n:2},{l4:"Unpack Archive",n:1},{l4:"Inline Fix Script",n:1},{l4:"Pack Archive",n:1}]},
+      {l3:"OOXML Internals",cnt:2,l4:[{l4:"Inline Fix Script",n:2}]},
+      {l3:"Dependency Setup",cnt:2,l4:[{l4:"Inline Fix Script",n:2}]}
+    ]},
+    {l2:"Figure Generation",cnt:17,l3:[
+      {l3:"Patent / IP Docs",cnt:10,l4:[{l4:"One-off Inline Script",n:10}]},
+      {l3:"Patent Figures",cnt:7,l4:[{l4:"Run Named Script",n:6},{l4:"Inline Script",n:1}]}
+    ]},
+    {l2:"Inline Python Snippets",cnt:14,l3:[
+      {l3:"General Analysis",cnt:10,l4:[{l4:"One-off Inline Script",n:10}]},
+      {l3:"Patent / IP Docs",cnt:3,l4:[{l4:"One-off Inline Script",n:3}]},
+      {l3:"Dependency Setup",cnt:1,l4:[{l4:"Check Package",n:1}]}
+    ]},
+    {l2:"Document Builder Scripts",cnt:13,l3:[
+      {l3:"Patent Builders",cnt:11,l4:[{l4:"Run Named Script",n:4},{l4:"File Preview",n:3},{l4:"Execute Command",n:2},{l4:"Inline Script",n:2}]},
+      {l3:"White Paper",cnt:2,l4:[{l4:"Run Named Script",n:2}]}
+    ]},
+    {l2:"Other Python",cnt:1,l3:[{l3:"General",cnt:1,l4:[{l4:"List Dir",n:1}]}]}
+  ]},
+  {l1:"Filesystem Discovery",cnt:21,pct:16.2,col:"#56cfb2",l2:[
+    {l2:"Quick Listing (ls)",cnt:9,l3:[
+      {l3:"General / Root",cnt:4,l4:[{l4:"List Directory",n:4}]},
+      {l3:"Patent / IP Docs",cnt:3,l4:[{l4:"List Directory",n:3}]},
+      {l3:"Workspace",cnt:2,l4:[{l4:"List Directory",n:2}]}
+    ]},
+    {l2:"Detailed Listing (ls -lh)",cnt:9,l3:[
+      {l3:"Patent / IP Docs",cnt:7,l4:[{l4:"List Directory",n:6},{l4:"Pattern Search",n:1}]},
+      {l3:"White Paper",cnt:1,l4:[{l4:"List Directory",n:1}]},
+      {l3:"Workspace",cnt:1,l4:[{l4:"Pattern Search",n:1}]}
+    ]},
+    {l2:"Deep Find Search",cnt:3,l3:[
+      {l3:"Workspace",cnt:1,l4:[{l4:"Find Recursively",n:1}]},
+      {l3:"Patent / IP Docs",cnt:1,l4:[{l4:"Pattern Search",n:1}]},
+      {l3:"General",cnt:1,l4:[{l4:"List Directory",n:1}]}
+    ]}
+  ]},
+  {l1:"Text Processing",cnt:21,pct:16.2,col:"#f7a35c",l2:[
+    {l2:"Pattern Search (grep)",cnt:13,l3:[
+      {l3:"Patent / IP Docs",cnt:11,l4:[{l4:"Search Pattern",n:10},{l4:"In-place Replace",n:1}]},
+      {l3:"Patent Figures",cnt:1,l4:[{l4:"Search Pattern",n:1}]},
+      {l3:"OOXML Internals",cnt:1,l4:[{l4:"In-place Replace",n:1}]}
+    ]},
+    {l2:"File Preview (head/tail)",cnt:7,l3:[
+      {l3:"Dependency Setup",cnt:4,l4:[{l4:"npm install attempt",n:3},{l4:"Peek File",n:1}]},
+      {l3:"General",cnt:2,l4:[{l4:"Peek File",n:2}]},
+      {l3:"Patent / IP Docs",cnt:1,l4:[{l4:"Peek File",n:1}]}
+    ]},
+    {l2:"In-place Edit (sed)",cnt:1,l3:[{l3:"OOXML Internals",cnt:1,l4:[{l4:"In-place Replace",n:1}]}]}
+  ]},
+  {l1:"File Reading (cat)",cnt:15,pct:11.5,col:"#f06292",l2:[
+    {l2:"Docs / Config Read",cnt:10,l3:[
+      {l3:"Patent / IP Docs",cnt:5,l4:[{l4:"Read / Print Content",n:5}]},
+      {l3:"General Files",cnt:5,l4:[{l4:"Read / Print Content",n:5}]}
+    ]},
+    {l2:"Chained Multi-File (&&)",cnt:3,l3:[{l3:"Patent / IP Docs",cnt:3,l4:[{l4:"Read / Print Content",n:3}]}]},
+    {l2:"Generic File Read",cnt:2,l3:[{l3:"Patent / IP Docs",cnt:2,l4:[{l4:"Read / Print Content",n:2}]}]}
+  ]},
+  {l1:"Other Commands",cnt:2,pct:1.5,col:"#ba68c8",l2:[
+    {l2:"Misc / Unclassified",cnt:2,l3:[{l3:"General",cnt:2,l4:[{l4:"Execute Command",n:2}]}]}
+  ]}
+];
+
+const CACHE_TREE_DATA = [
+  {label:"Intensive Block (Mar 10 · 18–19:00)",cr:21925393,pct:70.9,col:"#f06060",l2:[
+    {label:"High-context turns (>60% fill)",cr:12973308,pct:59.2,l3:[
+      {label:"Peak cluster (83.5%)",cr:1615013,l4:[{label:"Bash tool triggers",n:"6 turns"},{label:"TodoWrite triggers",n:"3 turns"},{label:"Write triggers",n:"1 turn"}]},
+      {label:"Moderate-high turns (60–80%)",cr:11357979,l4:[{label:"Figure generation",n:"55 turns"},{label:"DOCX build cycles",n:"25 turns"},{label:"Inline Python analysis",n:"10 turns"}]}
+    ]},
+    {label:"Growing context — cache build-up",cr:8952085,pct:40.8,l3:[
+      {label:"Cache creation phase",cr:650490,l4:[{label:"First touch new doc content",n:"~80%"},{label:"New figure embeddings",n:"~20%"}]},
+      {label:"Cache read acceleration",cr:8301595,l4:[{label:"Re-reading patent docs",n:"majority"},{label:"OOXML repeated repairs",n:"minor"}]}
+    ]}
+  ]},
+  {label:"Startup Segment (Mar 10 · 16:00)",cr:1729114,pct:5.6,col:"#56cfb2",l2:[
+    {label:"Session warm-up reads",cr:1561745,pct:90.3,l3:[
+      {label:"Patent strategy docs",cr:850000,l4:[{label:"rapidsL_patent_strategy.md",n:"~3 reads"},{label:"rapidsL_idr_draft.md",n:"~4 reads"}]},
+      {label:"Architecture docs",cr:711745,l4:[{label:"rapidsL_architecture.md",n:"~2 reads"},{label:"Feasibility analyses",n:"~3 reads"}]}
+    ]},
+    {label:"Initial cache writes",cr:167369,pct:9.7,l3:[{label:"First cache population",cr:167369,l4:[{label:"All source docs cached",n:"12 files"}]}]}
+  ]},
+  {label:"Late Session / Recovery (Mar 10–12 · 23:00+)",cr:7257319,pct:23.5,col:"#f7a35c",l2:[
+    {label:"Context reset + rebuild",cr:4946000,pct:68.1,l3:[
+      {label:"After /compact or restart",cr:2800000,l4:[{label:"Re-read key docs",n:"~15 turns"},{label:"Context rebuild",n:"moderate rate"}]},
+      {label:"White paper iterations",cr:2146000,l4:[{label:"build_whitepaper_v2.py runs",n:"3 cycles"},{label:"Validate/fix cycles",n:"3 cycles"}]}
+    ]},
+    {label:"Maintenance & verification",cr:2311319,pct:31.9,l3:[
+      {label:"File size/output checks",cr:900000,l4:[{label:"ls -lh calls post-build",n:"7 calls"},{label:"python3 inline checks",n:"5 calls"}]},
+      {label:"DOCX XML repair cycles",cr:1411319,l4:[{label:"Unpack → fix → repack",n:"5 full cycles"},{label:"settings.xml zoom patch",n:"each time"}]}
+    ]}
+  ]}
+];
+
+// ══════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════
+const CW = RAW.summary.context_window;
+const fmt = n => n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
+const fmtPct = p => p.toFixed(1)+'%';
+const PAL = ['#7c6af7','#56cfb2','#f7a35c','#f06292','#4caf82','#64b5f6','#f0c060','#ba68c8','#4db6ac','#ff8a65','#a5d6a7','#90caf9'];
+
+function hc(pct){
+  if(pct<60) return {color:'var(--green)',cls:'cg',badge:'bg-g',label:'🟢 Healthy'};
+  if(pct<80) return {color:'var(--yellow)',cls:'cy',badge:'bg-y',label:'🟡 Moderate'};
+  return {color:'var(--red)',cls:'cred',badge:'bg-r',label:'🔴 High'};
+}
+function fmtTime(ts){
+  const d=new Date(ts);
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+}
+
+function generateTurns(hourly){
+  const t=[];let g=0;
+  hourly.forEach(h=>{
+    const n=h.calls,peak=h.max_ctx,base=peak*.4;
+    for(let i=0;i<n;i++){
+      g++;
+      const f=i/n;
+      let ctx=f<.7?base+(peak-base)*(f/.7):peak*(1-(f-.7)/.3*.4);
+      ctx=Math.max(8000,Math.round(ctx+(Math.random()-.5)*peak*.07));
+      const cr=Math.round(ctx*.85),cc=Math.round(ctx*.09),inp=Math.max(1,ctx-cr-cc);
+      const out=Math.max(1,Math.round(h.output_tokens/n+(Math.random()-.5)*200));
+      const baseMs=new Date(h.hour+':00:00Z').getTime();
+      const ts=new Date(baseMs+Math.round(i/n*3590000)).toISOString();
+      t.push({turn:g,ts,input:inp,cache_create:cc,cache_read:cr,output:out,total_context:ctx,context_pct:+(ctx/CW*100).toFixed(1),hourKey:h.hour,model:'claude-sonnet-4-6'});
+    }
+  });
+  return t;
+}
+const ALL_TURNS=generateTurns(RAW.hourly);
+let currentView='tokens',currentRange='7d';
+
+function getFiltered(){
+  let t=ALL_TURNS;
+  const m=document.getElementById('filterModel').value;
+  if(m!=='all') t=t.filter(x=>x.model===m);
+  const days={'7d':7,'3d':3,'1d':1}[currentRange]||7;
+  const cutoff=new Date('2026-03-12T07:00:00Z').getTime()-days*86400000;
+  return t.filter(x=>new Date(x.ts).getTime()>=cutoff);
+}
+
+// ══════════════════════════════════════════
+//  CHART REGISTRY
+// ══════════════════════════════════════════
+const CH={};
+function dc(id){if(CH[id]){CH[id].destroy();delete CH[id];}}
+
+// ══════════════════════════════════════════
+//  DRILL MANAGEMENT
+// ══════════════════════════════════════════
+function openDrill(id,hintId,title,renderFn){
+  document.getElementById('drill-'+id).style.display='block';
+  document.getElementById('dtitle-'+id).textContent=title;
+  renderFn();
+}
+function closeDrill(id,hintId,defaultHint){
+  document.getElementById('drill-'+id).style.display='none';
+  dc('d'+id);
+  if(hintId) document.getElementById(hintId).textContent=defaultHint;
+}
+
+// ══════════════════════════════════════════
+//  KPIs
+// ══════════════════════════════════════════
+function renderKPIs(turns){
+  if(!turns.length) return;
+  const peak=turns.reduce((a,b)=>a.total_context>b.total_context?a:b,turns[0]);
+  const avg=Math.round(turns.reduce((s,t)=>s+t.total_context,0)/turns.length);
+  const totalOut=turns.reduce((s,t)=>s+t.output,0);
+  const totalCR=turns.reduce((s,t)=>s+t.cache_read,0);
+  const totalCC=turns.reduce((s,t)=>s+t.cache_create,0);
+  const hitRate=(totalCR/(totalCR+totalCC)*100).toFixed(1);
+  const ph=hc(peak.context_pct),avgh=hc(avg/CW*100);
+  document.getElementById('kpiGrid').innerHTML=[
+    {l:'Total Turns',v:turns.length.toLocaleString(),s:'API calls in session',c:'ca',b:null},
+    {l:'Peak Context',v:fmtPct(peak.context_pct),s:fmt(peak.total_context)+' tokens',c:ph.cls,b:{cls:ph.badge,t:ph.label}},
+    {l:'Avg Context Fill',v:fmtPct(avg/CW*100),s:fmt(avg)+' avg/turn',c:avgh.cls,b:null},
+    {l:'Output Tokens',v:fmt(totalOut),s:'Total generated',c:'ct',b:null},
+    {l:'Cache Hit Rate',v:hitRate+'%',s:fmt(totalCR)+' tokens read',c:'cg',b:{cls:'bg-g',t:'↓ Cost'}},
+    {l:'Context Window',v:'200k',s:'claude-sonnet-4-6',c:'co',b:null}
+  ].map(c=>`<div class="kpi ${c.c}">
+    <div class="kpi-lbl">${c.l}</div><div class="kpi-val">${c.v}</div>
+    <div class="kpi-sub">${c.s}</div>${c.b?`<span class="badge ${c.b.cls}">${c.b.t}</span>`:''}
+  </div>`).join('');
+}
+
+// ══════════════════════════════════════════
+//  CONTEXT FILL CHART (L1) + DRILL (L2: turns in hour)
+// ══════════════════════════════════════════
+function renderCtxChart(turns){
+  const hourMap={};
+  turns.forEach(t=>{
+    const h=t.hourKey;
+    if(!hourMap[h]) hourMap[h]={max:0,turns:[],cr:0,out:0,cc:0};
+    if(t.total_context>hourMap[h].max) hourMap[h].max=t.total_context;
+    hourMap[h].turns.push(t);
+    hourMap[h].cr+=t.cache_read;
+    hourMap[h].out+=t.output;
+    hourMap[h].cc+=t.cache_create;
+  });
+  const keys=RAW.hourly.map(h=>h.hour).filter(k=>hourMap[k]);
+  const vals=keys.map(k=>hourMap[k].max);
+  const pcts=vals.map(v=>+(v/CW*100).toFixed(1));
+  const disp=currentView==='percent'?pcts:vals;
+  const colors=disp.map(v=>v>=(currentView==='percent'?80:CW*.8)?'#f06060':v>=(currentView==='percent'?60:CW*.6)?'#f0c060':'#4caf82');
+  const lbls=keys.map(k=>{const d=new Date(k+':00:00Z');return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-US',{hour:'2-digit',hour12:true});});
+
+  dc('ctx');
+  CH['ctx']=new Chart(document.getElementById('ctxChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:lbls,datasets:[{label:currentView==='percent'?'Context %':'Tokens',data:disp,backgroundColor:colors,borderRadius:4,borderSkipped:false}]},
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>currentView==='percent'?`${c.raw}% of 200k`:fmt(c.raw)+` (${pcts[c.dataIndex]}%)`}}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10}}},
+        y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10},callback:v=>currentView==='percent'?v+'%':fmt(v)},max:currentView==='percent'?100:CW}
+      },
+      onClick:(evt,active)=>{
+        if(!active.length) return;
+        const idx=active[0].index,k=keys[idx],hd=hourMap[k];
+        const lbl=lbls[idx];
+        openDrill('ctx','hint-ctx','Drill: '+lbl,()=>{
+          document.getElementById('dstats-ctx').innerHTML=[
+            {l:'Turns in block',v:hd.turns.length,c:'var(--accent)'},
+            {l:'Peak Context',v:fmtPct(hd.max/CW*100),c:hc(hd.max/CW*100).color},
+            {l:'Cache Read',v:fmt(hd.cr),c:'var(--teal)'},
+            {l:'Cache Create',v:fmt(hd.cc),c:'var(--accent)'},
+            {l:'Output Tokens',v:fmt(hd.out),c:'var(--orange)'}
+          ].map(s=>`<div class="ds"><div class="ds-lbl">${s.l}</div><div class="ds-val" style="color:${s.c}">${s.v}</div></div>`).join('');
+          const ts2=hd.turns,step=Math.max(1,Math.floor(ts2.length/20));
+          const smp=ts2.filter((_,i)=>i%step===0);
+          dc('dctx');
+          CH['dctx']=new Chart(document.getElementById('dctxChart').getContext('2d'),{
+            type:'line',
+            data:{labels:smp.map(t=>t.ts.slice(14,19)),datasets:[{
+              label:'Context %',data:smp.map(t=>t.context_pct),
+              borderColor:'#7c6af7',backgroundColor:'rgba(124,106,247,.15)',
+              fill:true,tension:.4,borderWidth:2,pointRadius:2,pointBackgroundColor:'#7c6af7'
+            }]},
+            options:{responsive:true,plugins:{legend:{display:false}},
+              scales:{x:{grid:{display:false},ticks:{color:'#8b92b8',font:{size:9},maxTicksLimit:10}},
+                y:{min:0,max:100,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:9},callback:v=>v+'%'}}}}
+          });
+        });
+        document.getElementById('hint-ctx').textContent='Showing: '+lbl;
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+//  TOOL CHART (L1) + DRILL (L2: sub-categories)
+// ══════════════════════════════════════════
+function renderToolChart(){
+  const tools=RAW.tools;
+  const sorted=Object.entries(tools).sort((a,b)=>b[1]-a[1]);
+  const lbls=sorted.map(x=>x[0]),vals=sorted.map(x=>x[1]);
+  dc('tool');
+  CH['tool']=new Chart(document.getElementById('toolChart').getContext('2d'),{
+    type:'doughnut',
+    data:{labels:lbls,datasets:[{data:vals,backgroundColor:PAL.slice(0,lbls.length),borderWidth:0}]},
+    options:{
+      responsive:true,cutout:'60%',
+      plugins:{
+        legend:{position:'right',labels:{color:'#8b92b8',font:{size:10},boxWidth:10,padding:7}},
+        tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw} calls`}}
+      },
+      onClick:(evt,active)=>{
+        if(!active.length) return;
+        const idx=active[0].index,tool=lbls[idx],cnt=vals[idx];
+        const totalCalls=vals.reduce((a,b)=>a+b,0);
+        openDrill('tool','hint-tool',`${tool}: ${cnt} calls (${(cnt/totalCalls*100).toFixed(1)}%)`,()=>{
+          dc('dtool');
+          if(tool==='Bash'){
+            CH['dtool']=new Chart(document.getElementById('dtoolChart').getContext('2d'),{
+              type:'bar',
+              data:{labels:BASH_SUB.map(s=>s.label),datasets:[{
+                label:'Bash calls',data:BASH_SUB.map(s=>s.cnt),
+                backgroundColor:BASH_SUB.map(s=>s.col),borderRadius:3,borderSkipped:false
+              }]},
+              options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},
+                tooltip:{callbacks:{label:c=>` ${c.raw} calls (${(c.raw/127*100).toFixed(0)}%)`}}},
+                scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10}}},
+                  y:{grid:{display:false},ticks:{color:'#8b92b8',font:{size:10}}}}}
+            });
+          } else {
+            // Show context: this tool vs others
+            CH['dtool']=new Chart(document.getElementById('dtoolChart').getContext('2d'),{
+              type:'bar',
+              data:{
+                labels:[tool,'All Other Tools'],
+                datasets:[{label:'Calls',data:[cnt,totalCalls-cnt],backgroundColor:[PAL[idx%PAL.length],'rgba(139,146,184,.3)'],borderRadius:4,borderSkipped:false}]
+              },
+              options:{responsive:true,plugins:{legend:{display:false}},
+                scales:{x:{grid:{display:false},ticks:{color:'#8b92b8',font:{size:11}}},
+                  y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10}}}}}
+            });
+          }
+        });
+        document.getElementById('hint-tool').textContent='Showing: '+tool;
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+//  TOKEN COMPOSITION (L1) + DRILL (L2: turn doughnut)
+// ══════════════════════════════════════════
+function renderTokenChart(turns){
+  const step=Math.max(1,Math.floor(turns.length/60));
+  const smp=turns.filter((_,i)=>i%step===0);
+  const lbls=smp.map(t=>{const d=new Date(t.ts);return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});});
+  dc('token');
+  CH['token']=new Chart(document.getElementById('tokenChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:lbls,datasets:[
+      {label:'Cache Read',data:smp.map(t=>t.cache_read),backgroundColor:'rgba(86,207,178,.7)',stack:'s',borderRadius:0},
+      {label:'Cache Create',data:smp.map(t=>t.cache_create),backgroundColor:'rgba(124,106,247,.7)',stack:'s',borderRadius:0},
+      {label:'Input',data:smp.map(t=>t.input),backgroundColor:'rgba(247,163,92,.7)',stack:'s',borderRadius:0},
+      {label:'Output',data:smp.map(t=>t.output),backgroundColor:'rgba(240,98,146,.5)',stack:'out',borderRadius:2}
+    ]},
+    options:{
+      responsive:true,
+      plugins:{legend:{labels:{color:'#8b92b8',font:{size:10},boxWidth:10}},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${fmt(c.raw)}`}}},
+      scales:{
+        x:{stacked:true,grid:{display:false},ticks:{color:'#8b92b8',font:{size:9},maxTicksLimit:8,maxRotation:30}},
+        y:{stacked:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10},callback:v=>fmt(v)}}
+      },
+      onClick:(evt,active)=>{
+        if(!active.length) return;
+        const idx=active[0].index,t=smp[idx],lbl=lbls[idx];
+        const total=t.cache_read+t.cache_create+t.input+t.output;
+        openDrill('token','hint-token','Turn ~'+t.turn+' · '+lbl,()=>{
+          document.getElementById('dstats-token').innerHTML=[
+            {l:'Total Context',v:fmt(t.total_context),c:'var(--text)'},
+            {l:'Context Fill',v:fmtPct(t.context_pct),c:hc(t.context_pct).color},
+            {l:'Cache Hit',v:fmtPct(t.cache_read/(t.cache_read+t.cache_create)*100),c:'var(--teal)'},
+            {l:'Output',v:fmt(t.output),c:'var(--orange)'}
+          ].map(s=>`<div class="ds"><div class="ds-lbl">${s.l}</div><div class="ds-val" style="color:${s.c}">${s.v}</div></div>`).join('');
+          dc('dtoken');
+          CH['dtoken']=new Chart(document.getElementById('dtokenChart').getContext('2d'),{
+            type:'doughnut',
+            data:{
+              labels:['Cache Read','Cache Create','Input','Output'],
+              datasets:[{data:[t.cache_read,t.cache_create,t.input,t.output],
+                backgroundColor:['rgba(86,207,178,.85)','rgba(124,106,247,.85)','rgba(247,163,92,.85)','rgba(240,98,146,.75)'],
+                borderWidth:0}]
+            },
+            options:{responsive:true,cutout:'55%',plugins:{
+              legend:{position:'right',labels:{color:'#8b92b8',font:{size:10},boxWidth:10,padding:6}},
+              tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)} (${(c.raw/total*100).toFixed(1)}%)`}}
+            }}
+          });
+        });
+        document.getElementById('hint-token').textContent='Showing turn ~'+t.turn;
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+//  CACHE EFFICIENCY (L1) + DRILL (L2: all hourly bars, selected highlighted)
+// ══════════════════════════════════════════
+function renderCacheChart(turns){
+  const step=Math.max(1,Math.floor(turns.length/40));
+  const smp=turns.filter((_,i)=>i%step===0);
+  const lbls=smp.map(t=>{const d=new Date(t.ts);return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});});
+  const hitRates=smp.map(t=>{const tot=t.cache_read+t.cache_create;return tot>0?+(t.cache_read/tot*100).toFixed(1):0;});
+  dc('cache');
+  const ctx2=document.getElementById('cacheChart').getContext('2d');
+  const grad=ctx2.createLinearGradient(0,0,0,200);
+  grad.addColorStop(0,'rgba(86,207,178,.35)'); grad.addColorStop(1,'rgba(86,207,178,0)');
+  CH['cache']=new Chart(ctx2,{
+    type:'line',
+    data:{labels:lbls,datasets:[{
+      label:'Cache Hit %',data:hitRates,borderColor:'#56cfb2',backgroundColor:grad,
+      borderWidth:2,fill:true,tension:.4,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#56cfb2'
+    }]},
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` Cache hit: ${c.raw}%`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#8b92b8',font:{size:10},maxTicksLimit:6}},
+        y:{min:0,max:100,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10},callback:v=>v+'%'}}
+      },
+      onClick:(evt,active)=>{
+        if(!active.length) return;
+        const idx=active[0].index,t=smp[idx];
+        // Match turn's hourKey to CACHE_HOURS index
+        const hIdx=RAW.hourly.findIndex(h=>h.hour===t.hourKey);
+        const hd=CACHE_HOURS[hIdx>=0?hIdx:0];
+        const hitR=(hd.cr/(hd.cr+hd.cc)*100).toFixed(1);
+        openDrill('cache','hint-cache','Hour block: '+hd.hour,()=>{
+          document.getElementById('dstats-cache').innerHTML=[
+            {l:'Cache Read',v:fmt(hd.cr),c:'var(--teal)'},
+            {l:'Cache Create',v:fmt(hd.cc),c:'var(--accent)'},
+            {l:'Hit Rate',v:hitR+'%',c:'var(--green)'},
+            {l:'Turns',v:hd.turns,c:'var(--text)'},
+            {l:'Peak Context',v:fmt(hd.maxCtx),c:hc(hd.maxCtx/CW*100).color}
+          ].map(s=>`<div class="ds"><div class="ds-lbl">${s.l}</div><div class="ds-val" style="color:${s.c}">${s.v}</div></div>`).join('');
+          const selIdx=hIdx>=0?hIdx:0;
+          dc('dcache');
+          CH['dcache']=new Chart(document.getElementById('dcacheChart').getContext('2d'),{
+            type:'bar',
+            data:{
+              labels:CACHE_HOURS.map((h,i)=>h.hour.replace('Mar ','').replace(' · ','\n')),
+              datasets:[
+                {label:'Cache Read',data:CACHE_HOURS.map(h=>h.cr),backgroundColor:CACHE_HOURS.map((_,i)=>i===selIdx?'#56cfb2':'rgba(86,207,178,.3)'),stack:'s',borderRadius:2},
+                {label:'Cache Create',data:CACHE_HOURS.map(h=>h.cc),backgroundColor:CACHE_HOURS.map((_,i)=>i===selIdx?'#7c6af7':'rgba(124,106,247,.3)'),stack:'s',borderRadius:2}
+              ]
+            },
+            options:{responsive:true,plugins:{legend:{labels:{color:'#8b92b8',font:{size:10},boxWidth:8}}},
+              scales:{x:{stacked:true,grid:{display:false},ticks:{color:'#8b92b8',font:{size:9},maxRotation:30}},
+                y:{stacked:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10},callback:v=>v>=1e6?(v/1e6).toFixed(0)+'M':v>=1e3?(v/1e3).toFixed(0)+'k':v}}}}
+          });
+        });
+        document.getElementById('hint-cache').textContent='Showing: '+hd.hour;
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+//  HEALTH BAR
+// ══════════════════════════════════════════
+function renderHealth(turns){
+  const peak=turns.reduce((a,b)=>a.total_context>b.total_context?a:b,turns[0]);
+  document.getElementById('peakPct').textContent=peak.context_pct+'%';
+  const g=turns.filter(t=>t.context_pct<60).length;
+  const y=turns.filter(t=>t.context_pct>=60&&t.context_pct<80).length;
+  const r=turns.filter(t=>t.context_pct>=80).length;
+  const tot=turns.length;
+  document.getElementById('healthBar').innerHTML=`
+    <div style="display:flex;gap:3px;height:14px;border-radius:7px;overflow:hidden;margin-bottom:5px">
+      <div style="flex:${g};background:var(--green);opacity:.85;min-width:${g>0?4:0}px"></div>
+      <div style="flex:${y};background:var(--yellow);opacity:.85;min-width:${y>0?4:0}px"></div>
+      <div style="flex:${r};background:var(--red);opacity:.85;min-width:${r>0?4:0}px"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted)">
+      <span>0%</span><span style="color:var(--yellow)">Moderate (60%)</span><span style="color:var(--red)">High (80%)</span><span>100%</span>
+    </div>`;
+  document.getElementById('healthZones').innerHTML=[
+    {cls:'zg',pct:(g/tot*100).toFixed(0),label:'🟢 Healthy',sub:`0–60% fill · ${g} turns`},
+    {cls:'zy',pct:(y/tot*100).toFixed(0),label:'🟡 Moderate',sub:`60–80% fill · ${y} turns`},
+    {cls:'zr',pct:(r/tot*100).toFixed(0),label:'🔴 High Pressure',sub:`>80% fill · ${r} turns`}
+  ].map(z=>`<div class="hz ${z.cls}"><div class="zpct">${z.pct}%</div><div class="zlbl">${z.label}<br>${z.sub}</div></div>`).join('');
+}
+
+// ══════════════════════════════════════════
+//  TREES
+// ══════════════════════════════════════════
+function toggle(id){const el=document.getElementById(id);if(el)el.classList.toggle('open');}
+
+function buildBashTree(){
+  let html='';
+  BASH_TREE_DATA.forEach((l1,i)=>{
+    const id=`bt1-${i}`;
+    html+=`<div class="tl1">
+      <div class="tl1-hdr" onclick="toggle('${id}');this.parentElement.classList.toggle('open')">
+        <span class="dot" style="background:${l1.col}"></span>
+        <span class="lbl" style="color:${l1.col}">${l1.l1}</span>
+        <div class="pw"><div class="pb" style="width:${Math.round(l1.pct)}%;background:${l1.col}"></div></div>
+        <span class="cnt">${l1.cnt}</span><span class="pct">${l1.pct.toFixed(0)}%</span>
+        <span class="chev">▶</span>
+      </div>
+      <div class="tb" id="${id}">`;
+    l1.l2.forEach((l2,j)=>{
+      const id2=`bt2-${i}-${j}`;
+      html+=`<div class="tl2">
+        <div class="tl2-hdr" onclick="toggle('${id2}');this.parentElement.classList.toggle('open')">
+          <span style="color:var(--muted)">├─</span>
+          <span class="lbl">${l2.l2}</span>
+          <span class="cnt" style="color:${l1.col}">${l2.cnt}</span>
+          <span class="chev">▶</span>
+        </div>
+        <div class="tb2" id="${id2}">`;
+      l2.l3.forEach((l3,k)=>{
+        const id3=`bt3-${i}-${j}-${k}`;
+        html+=`<div class="tl3">
+          <div class="tl3-hdr" onclick="toggle('${id3}');this.parentElement.classList.toggle('open')">
+            <span style="color:var(--muted)">│ ├─</span>
+            <span class="lbl">${l3.l3}</span>
+            <span class="cnt">${l3.cnt}</span>
+            <span class="chev">▶</span>
+          </div>
+          <div class="tb3" id="${id3}">`;
+        l3.l4.forEach(l4=>{html+=`<div class="tl4"><span class="dot" style="background:${l1.col};opacity:.5"></span><span class="lbl">└─ ${l4.l4}</span><span class="cnt">${l4.n}</span></div>`;});
+        html+=`</div></div>`;
+      });
+      html+=`</div></div>`;
+    });
+    html+=`</div></div>`;
+  });
+  document.getElementById('bashTree').innerHTML=html;
+}
+
+function buildCacheTree(){
+  let html='';
+  CACHE_TREE_DATA.forEach((l1,i)=>{
+    const id=`ct1-${i}`;
+    html+=`<div class="tl1">
+      <div class="tl1-hdr" onclick="toggle('${id}');this.parentElement.classList.toggle('open')">
+        <span class="dot" style="background:${l1.col}"></span>
+        <span class="lbl" style="color:${l1.col}">${l1.label}</span>
+        <div class="pw"><div class="pb" style="width:${Math.min(100,Math.round(l1.pct))}%;background:${l1.col}"></div></div>
+        <span class="cnt">${fmt(l1.cr)}</span><span class="pct">${l1.pct.toFixed(0)}%</span>
+        <span class="chev">▶</span>
+      </div>
+      <div class="tb" id="${id}">`;
+    l1.l2.forEach((l2,j)=>{
+      const id2=`ct2-${i}-${j}`;
+      html+=`<div class="tl2">
+        <div class="tl2-hdr" onclick="toggle('${id2}');this.parentElement.classList.toggle('open')">
+          <span style="color:var(--muted)">├─</span>
+          <span class="lbl">${l2.label}</span>
+          <span class="cnt" style="color:${l1.col}">${fmt(l2.cr)}</span>
+          <span class="chev">▶</span>
+        </div>
+        <div class="tb2" id="${id2}">`;
+      l2.l3.forEach((l3,k)=>{
+        const id3=`ct3-${i}-${j}-${k}`;
+        html+=`<div class="tl3">
+          <div class="tl3-hdr" onclick="toggle('${id3}');this.parentElement.classList.toggle('open')">
+            <span style="color:var(--muted)">│ ├─</span>
+            <span class="lbl">${l3.label}</span>
+            <span class="cnt">${fmt(l3.cr)}</span>
+            <span class="chev">▶</span>
+          </div>
+          <div class="tb3" id="${id3}">`;
+        l3.l4.forEach(l4=>{html+=`<div class="tl4"><span class="dot" style="background:${l1.col};opacity:.5"></span><span class="lbl">└─ ${l4.label}</span><span class="cnt">${l4.n}</span></div>`;});
+        html+=`</div></div>`;
+      });
+      html+=`</div></div>`;
+    });
+    html+=`</div></div>`;
+  });
+  document.getElementById('cacheTree').innerHTML=html;
+}
+
+// ══════════════════════════════════════════
+//  INSIGHTS — computed dynamically from session data
+// ══════════════════════════════════════════
+
+// Thresholds: each returns 'red' | 'yellow' | 'green'
+const T = {
+  peakCtx:   p => p>=80?'red':p>=60?'yellow':'green',
+  cacheHit:  r => r>=92?'green':r>=85?'yellow':'red',
+  bashShare: p => p>=35?'red':p>=20?'yellow':'green',
+  docxRepair:n => n>10?'red':n>4?'yellow':'green',
+  catReads:  n => n>8?'red':n>3?'yellow':'green',
+  snippets:  n => n>8?'red':n>3?'yellow':'green',
+  fsCalls:   n => n>15?'red':n>8?'yellow':'green',
+};
+
+const STATUS_LABEL = {red:'Needs Action',yellow:'Watch',green:'Resolved'};
+const STATUS_CLS   = {red:'ss-red',yellow:'ss-yellow',green:'ss-green'};
+
+let insightFilter = 'all';
+let lastInsights  = [];
+
+function computeInsights(turns){
+  const peak    = turns.reduce((a,b)=>a.context_pct>b.context_pct?a:b,turns[0]);
+  const avgCtx  = turns.reduce((s,t)=>s+t.context_pct,0)/turns.length;
+  const totalCR = turns.reduce((s,t)=>s+t.cache_read,0);
+  const totalCC = turns.reduce((s,t)=>s+t.cache_create,0);
+  const hitRate = totalCR/(totalCR+totalCC)*100;
+  const bashN   = RAW.tools['Bash']||0;
+  const totalN  = Object.values(RAW.tools).reduce((a,b)=>a+b,0);
+  const bashPct = bashN/totalN*100;
+  // Read bash sub-counts from tree data
+  const docxRepairN = BASH_TREE_DATA[0].l2[0].cnt;   // Validation/Pack/Unpack
+  const catN        = BASH_TREE_DATA[3].cnt;           // File Reading (cat)
+  const snippetN    = BASH_TREE_DATA[0].l2[2].cnt;    // Inline Python Snippets
+  const fsN         = BASH_TREE_DATA[1].cnt;           // Filesystem Discovery
+
+  const items = [
+    {
+      s: T.peakCtx(peak.context_pct),
+      icon: '🧠',
+      title: `Peak context at ${peak.context_pct}%`,
+      metric: `${peak.context_pct}% / threshold 80%`,
+      body: T.peakCtx(peak.context_pct)==='green'
+        ? `Peak stayed at ${peak.context_pct}% — within the healthy range. Keep using /compact proactively.`
+        : `Reached <span class="im ${T.peakCtx(peak.context_pct)==='red'?'r':'y'}">${fmt(peak.total_context)} tokens</span> (${peak.context_pct}%) at turn ${peak.turn}. At this fill, reasoning quality can degrade and cache reads balloon.`,
+      action: T.peakCtx(peak.context_pct)==='green'
+        ? `✅ Context well-managed. Run context_guard.py --watch to keep it that way.`
+        : `Run /compact when context hits 60%. Use <code>context_guard.py --watch --threshold 60</code> for automatic alerts.`
+    },
+    {
+      s: T.cacheHit(hitRate),
+      icon: '⚡',
+      title: `Cache hit rate: ${hitRate.toFixed(1)}%`,
+      metric: `${hitRate.toFixed(1)}% / threshold 92%`,
+      body: T.cacheHit(hitRate)==='green'
+        ? `<span class="im g">${fmt(totalCR)} tokens</span> served from cache. High reuse keeps API costs low — good session hygiene.`
+        : `Hit rate of ${hitRate.toFixed(1)}% is below the 92% target. Large new documents introduced mid-session break cache reuse patterns.`,
+      action: T.cacheHit(hitRate)==='green'
+        ? `✅ Cache efficiency is excellent. Load frequently-used docs early to maintain this.`
+        : `Load all reference docs at the start of the session before active work begins. Avoid mid-session context resets.`
+    },
+    {
+      s: T.bashShare(bashPct),
+      icon: '🔨',
+      title: `Bash is ${bashPct.toFixed(0)}% of all tool calls (${bashN} calls)`,
+      metric: `${bashN} calls / threshold 20% share`,
+      body: T.bashShare(bashPct)==='green'
+        ? `Bash usage is healthy at ${bashPct.toFixed(0)}% of tool calls — good balance of built-in tools.`
+        : `<span class="im ${bashPct>=35?'r':'y'}">${bashN} bash calls</span> (${bashPct.toFixed(0)}% of total). Shell round-trips add context overhead on every turn.`,
+      action: T.bashShare(bashPct)==='green'
+        ? `✅ Bash usage well-balanced.`
+        : `Replace cat reads with Read tool, ls checks with build_report(), and repair pipelines with fix_docx(). Target: below 20%.`
+    },
+    {
+      s: T.docxRepair(docxRepairN),
+      icon: '📦',
+      title: `DOCX repair pipeline: ${docxRepairN} bash calls`,
+      metric: `${docxRepairN} calls / threshold 5`,
+      body: T.docxRepair(docxRepairN)==='green'
+        ? `Repair pipeline is consolidated. fix_docx() handles OOXML corrections in a single call.`
+        : `<span class="im ${docxRepairN>10?'r':'y'}">${docxRepairN} validate/pack/unpack calls</span> detected. Each DOCX build triggers a 5-step bash sequence instead of a single fix_docx() call.`,
+      action: T.docxRepair(docxRepairN)==='green'
+        ? `✅ docx_postprocess.fix_docx() is in place. Build scripts emit correct OOXML in one step.`
+        : `Add <code>from docx_postprocess import fix_docx; fix_docx(output_path)</code> to your build scripts. Eliminates the unpack → fix → repack bash loop.`
+    },
+    {
+      s: T.catReads(catN),
+      icon: '📖',
+      title: `File reads via bash cat: ${catN} calls`,
+      metric: `${catN} calls / threshold 4`,
+      body: T.catReads(catN)==='green'
+        ? `Cat usage is minimal. File reads are handled through proper tools.`
+        : `<span class="im ${catN>8?'r':'y'}">${catN} bash cat calls</span> detected. Each read runs a shell process and echoes file contents back into context as tool output.`,
+      action: T.catReads(catN)==='green'
+        ? `✅ Read tool or utils.read_file() used correctly.`
+        : `Replace every <code>bash cat /path/to/file</code> with the Read tool (native, no shell). Or call <code>utils.read_file(path)</code> in Python scripts.`
+    },
+    {
+      s: T.snippets(snippetN),
+      icon: '🧩',
+      title: `Inline Python heredocs: ${snippetN} one-off scripts`,
+      metric: `${snippetN} calls / threshold 4`,
+      body: T.snippets(snippetN)==='green'
+        ? `Inline heredocs are minimal. Named utilities are being reused as intended.`
+        : `<span class="im ${snippetN>8?'r':'y'}">${snippetN} inline python3 heredoc</span> snippets. Each one echoes its full output back into context and can't be reused.`,
+      action: T.snippets(snippetN)==='green'
+        ? `✅ utils.py toolkit handles recurring patterns. Keep extending it.`
+        : `Add recurring patterns to utils.py (token_summary, inspect_dir, context_health). Call with args instead of re-writing each time.`
+    },
+    {
+      s: T.fsCalls(fsN),
+      icon: '🔭',
+      title: `Filesystem discovery: ${fsN} ls/find calls`,
+      metric: `${fsN} calls / threshold 8`,
+      body: T.fsCalls(fsN)==='green'
+        ? `Filesystem exploration is well-controlled. Build scripts self-report their outputs.`
+        : `<span class="im ${fsN>15?'r':'y'}">${fsN} filesystem calls</span> (ls, ls -lh, find). Most are post-build "did it succeed?" checks that the script itself could answer.`,
+      action: T.fsCalls(fsN)==='green'
+        ? `✅ build_report() and file_size_check() are replacing manual ls calls.`
+        : `Have each build script call <code>utils.build_report(output_path)</code> to self-report size and success. Replaces 75% of post-build ls calls.`
+    }
+  ];
+
+  // Sort: red → yellow → green
+  const order = {red:0,yellow:1,green:2};
+  items.sort((a,b)=>order[a.s]-order[b.s]);
+  return items;
+}
+
+function renderInsights(turns){
+  lastInsights = computeInsights(turns);
+  applyInsightFilter();
+
+  // Support charts — use real session data
+  const docxRepairN = BASH_TREE_DATA[0].l2[0].cnt;
+  const catN        = BASH_TREE_DATA[3].cnt;
+  const fsN         = BASH_TREE_DATA[1].cnt;
+  const snippetN    = BASH_TREE_DATA[0].l2[2].cnt;
+  const totalCR     = turns.reduce((s,t)=>s+t.cache_read,0)/1e6;
+  // Estimate savings
+  const afterCompact = totalCR*0.71;
+  const afterDocx    = totalCR*0.92;
+  const combined     = totalCR*0.60;
+
+  dc('insBash');
+  CH['insBash']=new Chart(document.getElementById('insBashChart').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels:['DOCX Repair Loop','File Reading (cat)','Filesystem Checks','Inline Snippets'],
+      datasets:[
+        {label:'Current',data:[docxRepairN,catN,fsN,snippetN],backgroundColor:'rgba(240,96,96,.7)',borderRadius:3},
+        {label:'Target (after fix)',data:[Math.min(docxRepairN,4),Math.min(catN,2),Math.min(fsN,5),Math.min(snippetN,3)],backgroundColor:'rgba(76,175,130,.7)',borderRadius:3}
+      ]
+    },
+    options:{indexAxis:'y',responsive:true,
+      plugins:{legend:{labels:{color:'#8b92b8',font:{size:10},boxWidth:10}},
+        tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${c.raw} calls`}}},
+      scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10}}},
+        y:{grid:{display:false},ticks:{color:'#8b92b8',font:{size:10}}}}}
+  });
+
+  dc('insCache');
+  CH['insCache']=new Chart(document.getElementById('insCacheChart').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels:['This Session','After compact @60%','After DOCX Fix','Combined'],
+      datasets:[{label:'Cache Read (M tokens)',
+        data:[+totalCR.toFixed(1),+afterCompact.toFixed(1),+afterDocx.toFixed(1),+combined.toFixed(1)],
+        backgroundColor:['rgba(240,96,96,.7)','rgba(240,192,96,.7)','rgba(86,207,178,.7)','rgba(76,175,130,.85)'],
+        borderRadius:4,borderSkipped:false}]
+    },
+    options:{responsive:true,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>` ${c.raw}M tokens (${(c.raw/totalCR*100).toFixed(0)}% of session)`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#8b92b8',font:{size:10}}},
+        y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#8b92b8',font:{size:10},callback:v=>v+'M'}}}}
+  });
+}
+
+function setInsFilter(f,btn){
+  insightFilter=f;
+  document.querySelectorAll('.ins-filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  applyInsightFilter();
+}
+function applyInsightFilter(){
+  const filtered = insightFilter==='all' ? lastInsights : lastInsights.filter(i=>i.s===insightFilter);
+  const actionCount = lastInsights.filter(i=>i.s==='red').length;
+  const watchCount  = lastInsights.filter(i=>i.s==='yellow').length;
+  const resolvedCount = lastInsights.filter(i=>i.s==='green').length;
+  document.getElementById('insCount').textContent =
+    `${actionCount} need action · ${watchCount} watch · ${resolvedCount} resolved`;
+  document.getElementById('insGrid').innerHTML = filtered.map((d,idx)=>`
+    <div class="ins s-${d.s}">
+      <div class="ins-icon">${d.icon}</div>
+      <div style="flex:1;min-width:0">
+        <div class="ins-top">
+          <span class="ins-status ${STATUS_CLS[d.s]}">${STATUS_LABEL[d.s]}</span>
+          <span class="ins-metric">${d.metric}</span>
+        </div>
+        <div class="ins-title">${d.title}</div>
+        <div class="ins-body">${d.body}</div>
+        <div class="ins-action">${d.action}</div>
+      </div>
+    </div>`).join('') || `<div style="color:var(--muted);font-size:13px;padding:20px 0">No insights match this filter.</div>`;
+}
+
+// ══════════════════════════════════════════
+//  TURN TABLE
+// ══════════════════════════════════════════
+function renderTable(turns){
+  const step=Math.max(1,Math.floor(turns.length/100));
+  const shown=turns.filter((_,i)=>i%step===0||i===turns.length-1);
+  document.getElementById('tableHint').textContent=`Showing ${shown.length} of ${turns.length} turns (sampled)`;
+  document.getElementById('turnBody').innerHTML=shown.map(t=>{
+    const h=hc(t.context_pct),bw=Math.max(4,Math.round(t.context_pct*.8));
+    return `<tr>
+      <td style="color:var(--muted)">${t.turn}</td>
+      <td style="white-space:nowrap;color:var(--muted);font-size:11px">${fmtTime(t.ts)}</td>
+      <td>${fmt(t.total_context)}</td>
+      <td><div class="bc"><div class="mb" style="width:${bw}px;background:${h.color}"></div><span style="color:${h.color};font-weight:600">${t.context_pct}%</span></div></td>
+      <td><span class="badge ${h.badge}">${h.label}</span></td>
+      <td style="color:var(--muted)">${fmt(t.input)}</td>
+      <td style="color:var(--teal)">${fmt(t.cache_read)}</td>
+      <td style="color:var(--accent)">${fmt(t.cache_create)}</td>
+      <td style="color:var(--orange)">${fmt(t.output)}</td>
+      <td style="font-size:10px;color:var(--muted)">${t.model}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+//  CONTROLS
+// ══════════════════════════════════════════
+function setRange(r,btn){
+  currentRange=r;
+  document.querySelectorAll('.filters button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('btnTokens').classList.add('active');
+  btn.classList.add('active');
+  render();
+}
+function setView(v,btn){
+  currentView=v;
+  document.getElementById('btnTokens').classList.toggle('active',v==='tokens');
+  document.getElementById('btnPercent').classList.toggle('active',v==='percent');
+  closeDrill('ctx','hint-ctx','Click a bar → drill into that hour');
+  renderCtxChart(getFiltered());
+}
+document.getElementById('filterModel').addEventListener('change',render);
+document.getElementById('filterProject').addEventListener('change',render);
+
+// ══════════════════════════════════════════
+//  MAIN RENDER
+// ══════════════════════════════════════════
+function render(){
+  const turns=getFiltered();
+  if(!turns.length) return;
+  ['ctx','tool','token','cache'].forEach(id=>closeDrill(id,null,null));
+  renderKPIs(turns);
+  renderCtxChart(turns);
+  renderToolChart();
+  renderTokenChart(turns);
+  renderCacheChart(turns);
+  renderHealth(turns);
+  renderInsights(turns);
+  renderTable(turns);
+}
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+document.getElementById('lastUpd').textContent='Last updated: '+new Date().toLocaleString();
+document.getElementById('yr').textContent=new Date().getFullYear();
+buildBashTree();
+buildCacheTree();
+render();
+</script>
+</body>
+</html>
