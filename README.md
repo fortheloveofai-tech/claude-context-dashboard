@@ -9,14 +9,15 @@
 Point it at any Claude Code session file and get a self-contained HTML dashboard with:
 
 - **KPI cards** — total turns, peak context %, cache hit rate, output tokens
-- **Context fill over time** — hourly bar chart, color-coded green/yellow/red by pressure
-- **Tool usage breakdown** — doughnut chart of all tools called (Bash, TodoWrite, WebSearch, etc.)
-- **Token composition** — stacked bars showing cache read vs cache create vs input vs output per turn
-- **Cache efficiency** — hit rate line chart over the session lifetime
+- **Context fill over time** — hourly bar chart with 2-level drill-down (click a bar → see every turn in that hour)
+- **Tool usage breakdown** — doughnut chart of all tools called, drill down to Bash sub-categories
+- **Token composition** — stacked bars per turn, drill down to per-turn token breakdown doughnut
+- **Cache efficiency** — hit rate line chart, drill down to compare all hourly blocks
 - **Context health zones** — proportional bar + counts for Healthy / Moderate / High turns
-- **AI insights** — 5 auto-generated, data-driven observations with specific numbers and actions
+- **Dynamic insights** — data-driven observations derived from your actual session metrics, color-coded by urgency (🔴 Needs Action / 🟡 Watch / ✅ Resolved)
 - **Turn-by-turn log** — sampled table with health badges and token breakdown
-- **Filters** — time period (7d/3d/1d), view toggle (tokens vs %), model filter
+
+> **Note:** The dashboard HTML is generated locally from your session data and is never committed to this repo. It stays on your machine.
 
 ## Install
 
@@ -74,6 +75,8 @@ claude-context-dashboard/
 └── evals/
     └── evals.json              # Test cases (18/18 assertions passing)
 ```
+
+> The generated `claude_context_dashboard.html` file is listed in `.gitignore` because it contains your personal session data (session IDs, timestamps, usage patterns). Run the scripts above to generate your own copy locally.
 
 ## Companion tools
 

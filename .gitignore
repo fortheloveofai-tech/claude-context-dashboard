@@ -1,0 +1,22 @@
+# Generated dashboard outputs — contain personal session data, never commit these
+claude_context_dashboard.html
+drilldown_report.html
+*.html
+
+# Extracted session data
+session_data.json
+session_data_*.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
